@@ -5,7 +5,7 @@
   "description": "Ad-free, offline Star Battle style puzzle PWA. No dependencies, no build step.",
   "type": "module",
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "bench": "node test/uniqueness.bench.js",
     "bench:quick": "node test/uniqueness.bench.js --count 100 --resume",
     "serve": "node tools/serve.js"

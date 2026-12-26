@@ -1,7 +1,7 @@
 // Runs inside headless Chrome (see cut-sheet.js). Finds the tiles by their
 // gaps, keys out each tile's flat background by flood fill, and gives the
 // anti-aliased edge partial alpha. Returns [{ name, dataUrl, debugUrl, bg, noise, box }].
-async function cut(b64, cols, rows, size, names) {
+async function cut(b64, cols, rows, size, names, pageInset = null) {
   const STRICT = 14; // flood tolerance for flat backgrounds; textured ones widen it (see tol below)
   const MAX_TOL = 40;
   const SHADOW = 60; // looser tolerance for tinted drop shadows (a little darker than the tile, never outline-dark)
@@ -35,7 +35,8 @@ async function cut(b64, cols, rows, size, names) {
   // sheet may carry a decorative border; corner ornaments are a minority of
   // the samples). Its texture sets the page flood tolerance. Lines are tried
   // 3% and 0.8% in from the edge (a narrow margin puts the 3% lines inside the
-  // tiles); the 3% lines are kept unless they are clearly not page.
+  // tiles); the 3% lines are kept unless they are clearly not page. A given
+  // `pageInset` (PAGE_INSET in cut-sheet.js) is used as is.
   const sampleLines = (f) => {
     const s = [];
     const yTop = Math.round(H * f), xL = Math.round(W * f), xR = W - 1 - xL;
@@ -45,8 +46,8 @@ async function cut(b64, cols, rows, size, names) {
     const d = s.map((p) => Math.hypot(p[0] - col[0], p[1] - col[1], p[2] - col[2])).sort((a, b) => a - b);
     return { col, noise: d[Math.floor(d.length * 0.9)] };
   };
-  let pageLine = sampleLines(0.03);
-  if (pageLine.noise > 30) { const edge = sampleLines(0.008); if (edge.noise < pageLine.noise) pageLine = edge; }
+  let pageLine = sampleLines(pageInset === null ? 0.03 : pageInset);
+  if (pageInset === null && pageLine.noise > 30) { const edge = sampleLines(0.008); if (edge.noise < pageLine.noise) pageLine = edge; }
   const page = pageLine.col;
   const pageNoise = pageLine.noise;
   const pageTol = Math.min(MAX_TOL, Math.max(STRICT, pageNoise * 1.6));

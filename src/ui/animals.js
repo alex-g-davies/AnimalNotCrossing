@@ -58,6 +58,7 @@ export const ANIMALS = {
   hamster: { name: 'hamster', plural: 'hamsters', pixel: false },
   // A single portrait (art/Kawaii Crowned Girl Avatar.png).
   princess: { name: 'princess', plural: 'princesses', pixel: false },
+  prince: { name: 'prince', plural: 'princes', pixel: false },
   // Christmas sheets (art/Christmas Animal Grid.png and art/Valley Christmas
   // Grid.png), same order. Shown only with the Christmas colours; `base` names
   // the everyday animal a dressed-up one stands in for.

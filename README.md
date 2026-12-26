@@ -14,7 +14,7 @@ npm run bench   # 1,000 puzzles per size through the independent solver; writes 
 npm run serve   # http://localhost:8080/  (service workers work on localhost)
 ```
 
-Requires Node 20 or newer. Nothing to install beyond Node.
+Requires Node 20 or newer (21 or newer to run the tests on Windows, where Node expands the file pattern itself). Nothing to install beyond Node.
 
 Useful extras:
 
@@ -31,7 +31,7 @@ The look can be previewed from the URL without saving it: `?style=valley&palette
 - `src/core/techniques.js` is that deduction engine (levels 1 to 3, plus an optional lookahead level 4). It also grades difficulty and powers hints.
 - `src/core/solver.js` is a fast counting solver used as a second proof of uniqueness; `test/reference-solver.js` is a third, deliberately different one used only by tests and the bench.
 - `src/core/game.js` holds the game state as pure functions: taps, undo, mistakes, win and loss.
-- `src/core/climb.js` is climb mode: a ladder from 6×6 easy to 12×12 hard, each stage against a countdown, until a loss or the clock ends the run. The menu's Advanced section can cap the board, change the ramp and tighten the clock; such custom ladders keep their own best. `src/core/stats.js` keeps win streaks, play time and per-combination times, which the Stats page (`src/ui/statspage.js`) shows with trends. The Trophies page (`src/core/trophies.js`, `src/ui/trophies.js`) keeps bronze, silver, gold and crystal cups for each climb ladder, each with the quickest run to that tier and the character that earned it, plus rosettes for streak, daily, Double Up and games milestones; `src/core/spec.js` resolves the "random" size, difficulty, animal and colour settings once per puzzle, and the mode (classic or Double Up, `k` animals per line).
+- `src/core/climb.js` is climb mode: a ladder from 6×6 easy to 12×12 hard, each stage against a countdown, until a loss or the clock ends the run. In Double Up mode it is a Double Up climb instead: its own ladder from 8×8 easy to 11×11 hard, with 1.5 times as long per cell. The menu's Advanced section can cap the board, change the ramp and tighten the clock. Every ladder, custom or Double Up, keeps its own best and cups. `src/core/stats.js` keeps win streaks, play time and per-combination times, which the Stats page (`src/ui/statspage.js`) shows with trends. The Trophies page (`src/core/trophies.js`, `src/ui/trophies.js`) keeps bronze, silver, gold and crystal cups for each climb ladder, each with the quickest run to that tier and the character that earned it, plus rosettes for streak, daily, Double Up and games milestones; `src/core/spec.js` resolves the "random" size, difficulty, animal and colour settings once per puzzle, and the mode (classic or Double Up, `k` animals per line).
 - The look is a Style (normal, or the pixel-art Valley look) plus a colour palette. The Christmas palette adds snow and swaps in the festive animal set.
 - `src/messages.js` holds the kind messages shown after every game. Edit them freely.
 - The animal portraits come from one sheet, `art/Kawaii Animal Icon Grid.png`. To re-cut them after editing the sheet (4 columns, 3 rows, in menu order):
@@ -45,6 +45,7 @@ The look can be previewed from the URL without saving it: `?style=valley&palette
   node tools/cut-sheet.js "art/Valley Aquatic Grid.png" 4 4 256 img/valley clownfish,dolphin,whale,octopus,turtle,shark,crab,seahorse,jellyfish,pufferfish,sealpup,narwhal
   node tools/cut-sheet.js "art/Kawaii Chibi Animal Icon Grid.png" 4 3 256 img/animals newfie,leonberger,berner,golden,capybara,redpanda,otter,sloth,hippo,bat,alpaca,hamster
   node tools/cut-sheet.js "art/Kawaii Crowned Girl Avatar.png" 1 1 256 img/animals princess
+  PAGE_INSET=0.008 node tools/cut-sheet.js "art/Kawaii Crowned Cat Prince.png" 1 1 256 img/animals prince
   node tools/cut-sheet.js "art/Christmas Animal Grid.png" 4 3 256 img/animals reindeer,polarbear,xmas-penguin,xmas-fox,xmas-bunny,xmas-mouse,squirrel,robin,xmas-cat,xmas-dog,xmas-sheep,xmas-hedgehog
   node tools/cut-sheet.js "art/Valley Christmas Grid.png" 4 4 256 img/valley reindeer,polarbear,xmas-penguin,xmas-fox,xmas-bunny,xmas-mouse,squirrel,robin,xmas-cat,xmas-dog,xmas-sheep,xmas-hedgehog
   node tools/cut-decor.js "art/Valley Pixel Grid 1.png" 24 905 1400 160 0.75 img/valley/farm.png top "#fde5b0"

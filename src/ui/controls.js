@@ -108,7 +108,7 @@ export function bindMenu({ settings, sizes, modes = [], animals, palettes, onCha
     style: ['set-style', 'value', String],
     palette: ['set-palette', 'value', String],
     lines: ['set-lines', 'value', String],
-    climbMax: ['set-climb-max', 'value', Number],
+    climbMax: ['set-climb-max', 'value', Number], // options come from setClimbMaxOptions
     climbRamp: ['set-climb-ramp', 'value', String],
     climbClock: ['set-climb-clock', 'value', String],
   };
@@ -147,6 +147,18 @@ export function bindMenu({ settings, sizes, modes = [], animals, palettes, onCha
 export function setSizeOptions(sizes, value) {
   fill($('set-size'), [...sizes.map((n) => [String(n), n >= 12 ? `${n} × ${n} (large)` : `${n} × ${n}`]), ['random', 'Random']]);
   $('set-size').value = value === 'random' ? value : String(Math.min(sizes[sizes.length - 1], Math.max(sizes[0], Number(value))));
+}
+
+// The climb's largest-board choices depend on the mode too.
+export function setClimbMaxOptions(sizes, value) {
+  fill($('set-climb-max'), sizes.map((n) => [String(n), `${n} × ${n}`]));
+  $('set-climb-max').value = String(value);
+}
+
+// The climb button and the line under it.
+export function setClimbInfo(label, note) {
+  $('btn-climb').textContent = label;
+  $('climb-note').textContent = note;
 }
 
 // The Animal select lists one set at a time (everyday or festive).

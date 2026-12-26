@@ -2,7 +2,9 @@
 
 import { MODES, RANDOM, resolveChoice, resolveSpec, sizesFor, specMatches } from './core/spec.js';
 import { compareTime, recordAbandon, recordResult as recordStats, streaks } from './core/stats.js';
-import { DEFAULT_OPTIONS as CLIMB_DEFAULTS, clearStage, describeOptions, newRun, normalizeOptions, optionsKey, recordRun, stageSpec } from './core/climb.js';
+import {
+  DEFAULT_OPTIONS as CLIMB_DEFAULTS, clearStage, climbStatsFor, describeOptions, fitsStage, isStandard, maxSizesFor, newRun, normalizeOptions, optionsKey, recordClimb, stageSpec,
+} from './core/climb.js';
 import { randomSeed } from './core/rng.js';
 import * as game from './core/game.js';
 import { hintFor } from './core/hints.js';
@@ -16,7 +18,7 @@ import { DEFAULT_PALETTE, FESTIVE_PALETTE, PALETTES, applyPalette } from './ui/p
 import { createBoard } from './ui/board.js';
 import { confetti, formatTime, hideEnd, hideHint, showEnd, showHint, showLoading } from './ui/screens.js';
 import {
-  bindBar, bindMenu, bindStats, bindTrophies, closeMenu, openTrophies, createTimer, openMenu, openStats, renderMistakes, renderStats, setAnimalOptions, setSizeOptions, setSubtitle, setUndoEnabled, syncMenu,
+  bindBar, bindMenu, bindStats, bindTrophies, closeMenu, openTrophies, createTimer, openMenu, openStats, renderMistakes, renderStats, setAnimalOptions, setClimbInfo, setClimbMaxOptions, setSizeOptions, setSubtitle, setUndoEnabled, syncMenu,
 } from './ui/controls.js';
 import { statsPageHtml } from './ui/statspage.js';
 import { trophyLine, trophyPageHtml } from './ui/trophies.js';
@@ -41,6 +43,7 @@ const DEFAULT_SETTINGS = {
   lines: 'normal',
   // Advanced: the climb ladder (see core/climb.js).
   climbMax: CLIMB_DEFAULTS.maxSize,
+  climbMaxDouble: null, // the pick for Double Up climbs; until there is one, climbMax held to 9 to 11
   climbRamp: CLIMB_DEFAULTS.ramp,
   climbClock: CLIMB_DEFAULTS.clock,
 };
@@ -65,9 +68,11 @@ let hint = null; // { tier, data }
 let nextPuzzle = null; // a pre-generated puzzle waiting for "New"
 let pending = null; // { n, difficulty, promise } while one is being generated
 let climb = load(KEYS.climb) || null; // active climb run { stage, totalMs, options }
-if (climb && !climb.options) climb.options = CLIMB_DEFAULTS; // runs saved before the ladder was tunable
-let climbNext = null; // { stage, puzzle } pre-generated for the next stage
-let climbPending = null; // stage number being generated
+if (climb) climb.options = normalizeOptions(climb.options); // older runs have no options, or none for the mode
+// Both are tied to a ladder as well as a stage: see fitsStage in core/climb.js.
+let climbNext = null; // { key, stage, puzzle } pre-generated for the next stage
+let climbPending = null; // { key, stage } while one is being generated
+let climbStarting = null; // the run whose current stage is being generated
 
 const board = createBoard(document.getElementById('board'));
 const timer = createTimer(document.getElementById('timer'), formatTime);
@@ -272,7 +277,12 @@ async function startNew() {
 
 async function startClimb() {
   closeMenu();
-  if (climb && current && current.puzzle.climb === climb.stage && current.status === 'playing') return;
+  if (climb && current && current.puzzle.climb) {
+    // The run goes on with its own ladder, whatever the settings say now.
+    const inPlay = current.puzzle.climb === climb.stage && current.status === 'playing';
+    if (!inPlay) await startClimbStage(); // between stages
+    return;
+  }
   timer.pause();
   leaveCurrent();
   climb = newRun(climbOptions());
@@ -280,58 +290,69 @@ async function startClimb() {
   await startClimbStage();
 }
 
-function climbOptions() {
-  return normalizeOptions({ maxSize: settings.climbMax, ramp: settings.climbRamp, clock: settings.climbClock });
+// The ladder the settings ask for, in the chosen mode unless told otherwise.
+function climbOptions(mode = settings.mode) {
+  const maxSize = (mode === 'double' && settings.climbMaxDouble) || settings.climbMax;
+  return normalizeOptions({ mode, maxSize, ramp: settings.climbRamp, clock: settings.climbClock });
 }
 
-// Climb stats live under stats.climb for the default ladder and
-// stats.climbs[key] for custom ones, so a short ladder cannot set the real best.
-function climbStatsFor(stats, key) {
-  return key === 'default' ? stats.climb : (stats.climbs || {})[key];
+function startClimbLabel() {
+  return climbOptions().mode === 'double' ? 'Start a Double Up climb' : 'Start a climb';
+}
+
+// The parts of the menu that depend on the mode, the ladder and the run.
+function syncClimbMenu() {
+  const { mode, maxSize } = climbOptions();
+  setClimbMaxOptions(maxSizesFor(mode), maxSize);
+  setClimbInfo(climb ? 'Continue the climb' : startClimbLabel(), climbText());
 }
 
 async function startClimbStage() {
-  if (!climb) return;
-  const spec = stageSpec(climb.stage, climb.options);
+  if (!climb || climbStarting === climb) return;
+  const run = climb;
+  const spec = stageSpec(run.stage, run.options);
   let puzzle;
-  if (climbNext && climbNext.stage === climb.stage) puzzle = climbNext.puzzle;
+  if (fitsStage(climbNext, run.options, run.stage)) puzzle = climbNext.puzzle;
   else {
     showLoading(true);
+    climbStarting = run;
     try {
-      puzzle = await generate(spec.n, spec.difficulty);
+      puzzle = await generate(spec.n, spec.difficulty, freshSeed(), spec.k);
     } catch (error) {
       console.error('climb generation failed', error);
       return;
     } finally {
       showLoading(false);
+      if (climbStarting === run) climbStarting = null;
     }
+    if (climb !== run) return; // that run ended, or moved on, while this was generating
   }
   climbNext = null;
-  puzzle.climb = climb.stage;
+  puzzle.climb = run.stage;
   startGame(puzzle);
 }
 
 async function prepareClimbNext(stage) {
-  if ((climbNext && climbNext.stage === stage) || climbPending === stage) return;
-  climbPending = stage;
-  const spec = stageSpec(stage, climb && climb.options);
+  if (!climb) return;
+  const { options } = climb;
+  if (fitsStage(climbNext, options, stage) || fitsStage(climbPending, options, stage)) return;
+  const slot = { key: optionsKey(options), stage };
+  climbPending = slot;
+  const spec = stageSpec(stage, options);
   try {
-    const puzzle = await generate(spec.n, spec.difficulty);
-    if (climbPending === stage) climbNext = { stage, puzzle };
+    const puzzle = await generate(spec.n, spec.difficulty, freshSeed(), spec.k);
+    if (climbPending === slot) climbNext = { ...slot, puzzle };
   } catch (error) {
     console.error('climb generation failed', error);
   } finally {
-    if (climbPending === stage) climbPending = null;
+    if (climbPending === slot) climbPending = null;
   }
 }
 
 // The run is over: failed, timed out, or walked away from.
 function endClimbRun() {
   if (!climb) return;
-  const stats = load(KEYS.stats, {}) || {};
-  const key = optionsKey(climb.options);
-  if (key === 'default') save(KEYS.stats, { ...stats, climb: recordRun(stats.climb, climb) });
-  else save(KEYS.stats, { ...stats, climbs: { ...(stats.climbs || {}), [key]: recordRun(climbStatsFor(stats, key), climb) } });
+  save(KEYS.stats, recordClimb(load(KEYS.stats, {}) || {}, climb));
   climb = null;
   climbNext = null;
   remove(KEYS.climb);
@@ -339,10 +360,10 @@ function endClimbRun() {
 
 function climbText() {
   const options = climb ? climb.options : climbOptions();
-  const key = optionsKey(options);
-  const c = climbStatsFor(load(KEYS.stats, {}) || {}, key);
+  const c = climbStatsFor(load(KEYS.stats, {}) || {}, optionsKey(options));
   const live = climb ? `On stage ${climb.stage} now. ` : '';
-  const ladder = key === 'default' ? '' : ` Custom ladder: ${describeOptions(options)}.`;
+  const standard = options.mode === 'double' ? ' Double Up standard ladder.' : '';
+  const ladder = isStandard(options) ? standard : ` Custom ladder: ${describeOptions(options)}.`;
   if (!c) return `${live}Puzzles get bigger and harder, each against the clock. How far can you get?${ladder}`;
   return `${live}Best: stage ${c.bestStage} · ${c.runs} run${c.runs === 1 ? '' : 's'}.${ladder}`;
 }
@@ -550,7 +571,7 @@ function finishClimb(won, message, statText) {
       status: 'won',
       title: `Stage ${stage} cleared!`,
       message,
-      timeText: `Time: ${formatTime(current.elapsedMs)} · Next: ${next.n} × ${next.n} ${capital(next.difficulty)} in ${formatTime(next.timeLimitMs)}`,
+      timeText: `Time: ${formatTime(current.elapsedMs)} · Next: ${next.n} × ${next.n} ${capital(next.difficulty)}${next.k === 2 ? ' Double Up' : ''} in ${formatTime(next.timeLimitMs)}`,
       statText,
       artSvg: animalSvg(),
       nextLabel: 'Next stage',
@@ -560,17 +581,19 @@ function finishClimb(won, message, statText) {
     return;
   }
   const reached = climb.stage;
-  const key = optionsKey(climb.options);
+  const { options } = climb;
+  const key = optionsKey(options);
   endClimbRun();
   const best = (climbStatsFor(load(KEYS.stats, {}) || {}, key) || {}).bestStage || reached;
   showEnd({
     status: 'lost',
     title: current.lostBy === 'time' ? 'Time is up' : 'Out of paws',
     message,
-    timeText: `You reached stage ${reached} · Best: stage ${best}`,
+    timeText: `${options.mode === 'double' ? 'Double Up climb: you' : 'You'} reached stage ${reached} · Best: stage ${best}`,
     statText: trophyLine(earnedNow, formatTime),
     artSvg: animalSvg(),
-    nextLabel: 'Climb again',
+    // The next run follows the settings, so say so if that is now another mode.
+    nextLabel: climbOptions().mode === options.mode ? 'Climb again' : startClimbLabel(),
     onNext: startClimb,
     onLook: () => hideEnd(),
   });
@@ -650,6 +673,8 @@ async function importData(file) {
 
 function onSettingChange(key, value) {
   if (key === 'animal' && festive()) key = 'festiveAnimal'; // the select shows the festive set
+  // A Double Up pick is kept apart, so the classic cap (up to 12) survives it.
+  if (key === 'climbMax' && climbOptions().mode === 'double') key = 'climbMaxDouble';
   settings[key] = value;
   save(KEYS.settings, settings);
   if (key === 'palette' || key === 'animal' || key === 'festiveAnimal') {
@@ -679,6 +704,7 @@ function onSettingChange(key, value) {
     if (nextPuzzle && !specMatches(settings, nextPuzzle)) nextPuzzle = null;
     prepareNext();
   }
+  if (['mode', 'climbMax', 'climbMaxDouble', 'climbRamp', 'climbClock'].includes(key)) syncClimbMenu();
 }
 
 // --- Boot ------------------------------------------------------------------
@@ -693,8 +719,7 @@ bindBar({
   onNew: startNew,
   onMenu: () => {
     document.getElementById('daily-streak').textContent = dailyStreakText();
-    document.getElementById('climb-note').textContent = climbText();
-    document.getElementById('btn-climb').textContent = climb ? 'Continue the climb' : 'Start a climb';
+    syncClimbMenu();
     syncMenu(settings);
     openMenu();
   },
@@ -751,7 +776,7 @@ requestPersistence();
 const saved = load(KEYS.game);
 if (saved && saved.status === 'playing' && saved.puzzle && saved.board) {
   // JSON turns Infinity into null; restore it for relaxed games.
-  if (saved.puzzle.climb && !climb) climb = { stage: saved.puzzle.climb, totalMs: 0, options: climbOptions() };
+  if (saved.puzzle.climb && !climb) climb = { stage: saved.puzzle.climb, totalMs: 0, options: climbOptions(saved.puzzle.k === 2 ? 'double' : 'single') };
   startGame(saved.puzzle, { ...saved, mistakeLimit: saved.mistakeLimit === null ? Infinity : saved.mistakeLimit });
 } else if (climb) {
   startClimbStage(); // closed between stages

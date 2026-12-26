@@ -4,7 +4,7 @@
 // that earned them on a round plaque; milestones are rosettes.
 
 import { MILESTONES, TIERS, TIER_NAMES, ladderLength, tierThresholds } from '../core/trophies.js';
-import { describeOptions, optionsFromKey } from '../core/climb.js';
+import { ladderLabel } from '../core/climb.js';
 import { ANIMALS } from './animals.js';
 
 const METALS = {
@@ -134,8 +134,7 @@ export function trophyPageHtml(stats, { formatTime, style = 'normal' }) {
     const slots = climb[key] || {};
     const need = tierThresholds(ladderLength(key));
     earned += TIERS.filter((tier) => slots[tier]).length;
-    const label = key === 'default' ? 'Standard ladder' : describeOptions(optionsFromKey(key)).replace(/^./, (c) => c.toUpperCase());
-    return `<section><h3>Climb · ${label}</h3><div class="shelf">${TIERS.map((tier) => climbSlot(tier, need[tier], slots[tier], style, formatTime)).join('')}</div></section>`;
+    return `<section><h3>Climb · ${ladderLabel(key)}</h3><div class="shelf">${TIERS.map((tier) => climbSlot(tier, need[tier], slots[tier], style, formatTime)).join('')}</div></section>`;
   });
   const medals = MILESTONES.map((m) => {
     const rec = milestones[m.id];
