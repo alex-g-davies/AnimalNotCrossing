@@ -14,7 +14,7 @@ test('the page lists totals, streaks, climbs and every combination with a sparkl
   let s = {};
   for (const ms of [90000, 80000, 70000, 60000, 50000, 40000]) s = recordResult(s, { n: 8, difficulty: 'medium' }, true, ms);
   s = recordResult(s, { n: 6, difficulty: 'easy' }, false, 20000);
-  s = { ...s, climb: { runs: 2, bestStage: 5, bestStageMs: 400000 }, climbs: { '9-steep-tight': { runs: 1, bestStage: 3, bestStageMs: 100000 } }, daily: { current: 2, best: 4, last: '2026-11-02' } };
+  s = { ...s, climb: { runs: 2, bestStage: 5, bestStageMs: 400000 }, climbs: { '9-steep-tight': { runs: 1, bestStage: 3, bestStageMs: 100000 }, double: { runs: 3, bestStage: 4, bestStageMs: 900000 }, 'double-10-gentle-normal': { runs: 1, bestStage: 2, bestStageMs: 300000 } }, daily: { current: 2, best: 4, last: '2026-11-02' } };
   const html = statsPageHtml(s, opts);
   assert.match(html, /7 games/);
   assert.match(html, /6 won · 1 lost · win rate 86%/);
@@ -24,6 +24,8 @@ test('the page lists totals, streaks, climbs and every combination with a sparkl
   assert.match(html, /solved today/);
   assert.match(html, /Stage 5.*Standard ladder/);
   assert.match(html, /Stage 3.*Up to 9 × 9, steep ramp, tight clock/);
+  assert.match(html, /Stage 4<\/b><span>Double Up standard ladder · 3 runs/);
+  assert.match(html, /Stage 2<\/b><span>Double Up, up to 10 × 10, gentle ramp, normal clock · 1 run /);
   assert.match(html, /8 × 8 · Medium/);
   assert.match(html, /6 × 6 · Easy/);
   assert.match(html, /Recent wins 38% quicker/); // medians 80 s vs 50 s

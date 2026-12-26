@@ -142,3 +142,28 @@ test('portraits, dates and the end-card line', () => {
     'Quicker Bronze cup: 3 stages in 3s. New rosette: Five in a row.',
   );
 });
+
+test('every Double Up ladder has four distinct tiers', () => {
+  for (const ramp of ['gentle', 'normal', 'steep']) {
+    for (const maxSize of [9, 10, 11]) {
+      const t = tierThresholds(ladderLength(optionsKey({ mode: 'double', ramp, maxSize })));
+      assert.ok(t.bronze >= 1 && t.bronze < t.silver && t.silver < t.gold && t.gold < t.crystal, `${ramp} ${maxSize}`);
+    }
+  }
+  assert.deepEqual(tierThresholds(ladderLength('double')), { bronze: 2, silver: 4, gold: 6, crystal: 9 });
+});
+
+test('Double Up climbs fill their own cups, live and back-filled', () => {
+  const classic = climbTo({}, undefined, 3).stats;
+  const { stats, earned } = climbTo(classic, { mode: 'double' }, 9);
+  assert.deepEqual(earned.map((e) => [e.tier, e.stages]), [['bronze', 2], ['silver', 4], ['gold', 6], ['crystal', 9]]);
+  assert.equal(stats.trophies.climb.default, classic.trophies.climb.default);
+  assert.deepEqual(Object.keys(stats.trophies.climb), ['default', 'double']);
+  assert.match(trophyPageHtml(stats, { formatTime }), /Climb · Double Up standard ladder/);
+
+  const filled = backfill({ climbs: { double: { runs: 1, bestStage: 5, bestStageMs: 1000 }, 'double-9-steep-tight': { runs: 1, bestStage: 2, bestStageMs: 500 } } });
+  assert.deepEqual(filled.trophies.climb.double, { bronze: { legacy: true, stages: 2, totalMs: null }, silver: { legacy: true, stages: 4, totalMs: 1000 } });
+  assert.deepEqual(Object.keys(filled.trophies.climb['double-9-steep-tight']), ['bronze']);
+  assert.ok(!('default' in filled.trophies.climb));
+  assert.match(trophyPageHtml(filled, { formatTime }), /Climb · Double Up, up to 9 × 9, steep ramp, tight clock/);
+});

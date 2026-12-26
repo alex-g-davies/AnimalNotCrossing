@@ -3,7 +3,7 @@
 
 import { comboKeys, streaks, summary, trend } from '../core/stats.js';
 import { liveStreak } from '../core/daily.js';
-import { describeOptions, optionsFromKey } from '../core/climb.js';
+import { ladderLabel } from '../core/climb.js';
 
 const SPARK_POINTS = 20;
 
@@ -34,10 +34,9 @@ export function statsPageHtml(stats, { today, formatTime }) {
 
   const climbs = [['default', stats.climb], ...Object.entries(stats.climbs || {})].filter(([, c]) => c);
   if (climbs.length) {
-    sections.push(section('Climb', climbs.map(([key, c]) => {
-      const ladder = key === 'default' ? 'Standard ladder' : capital(describeOptions(optionsFromKey(key)));
-      return stat(`Stage ${c.bestStage}`, `${ladder} · ${c.runs} run${c.runs === 1 ? '' : 's'} · ${fmt(c.bestStageMs)} to get there`);
-    })));
+    sections.push(section('Climb', climbs.map(([key, c]) => (
+      stat(`Stage ${c.bestStage}`, `${ladderLabel(key)} · ${c.runs} run${c.runs === 1 ? '' : 's'} · ${fmt(c.bestStageMs)} to get there`)
+    ))));
   }
 
   sections.push(section('By size and difficulty', keys.map((key) => {
