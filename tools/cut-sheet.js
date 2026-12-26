@@ -4,6 +4,10 @@
 //
 //   node tools/cut-sheet.js art/sheet.png cols rows size outdir name1,name2,...
 //
+// PAGE_INSET=0.008 samples the page colour that far in from the sheet's edge (a
+// fraction of its size) instead of choosing between 3% and 0.8%. Needed when a
+// narrow margin puts the 3% line inside one flat tile, which then passes for page.
+//
 // Prints one line per tile: the sampled background colour, how flat it was,
 // and the crop box. Look at the output before trusting it.
 
@@ -19,6 +23,11 @@ if (!nameList) {
   process.exit(1);
 }
 const names = nameList.split(',');
+const pageInset = process.env.PAGE_INSET ? Number(process.env.PAGE_INSET) : null;
+if (pageInset !== null && !(pageInset >= 0 && pageInset < 0.5)) {
+  console.error('PAGE_INSET must be a fraction from 0 to 0.5, such as 0.008');
+  process.exit(1);
+}
 const b64 = readFileSync(sheet).toString('base64');
 const pageScript = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'cut-sheet.page.js'), 'utf8');
 const chrome = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -60,7 +69,7 @@ const send = (method, params = {}) => new Promise((resolve) => {
 await send('Page.enable');
 await send('Page.navigate', { url: 'about:blank' });
 await new Promise((r) => setTimeout(r, 300));
-const expression = `${pageScript}; cut(${JSON.stringify(b64)}, ${Number(cols)}, ${Number(rows)}, ${Number(size)}, ${JSON.stringify(names)})`;
+const expression = `${pageScript}; cut(${JSON.stringify(b64)}, ${Number(cols)}, ${Number(rows)}, ${Number(size)}, ${JSON.stringify(names)}, ${JSON.stringify(pageInset)})`;
 const res = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
 if (!res.result || !res.result.result || !Array.isArray(res.result.result.value)) {
   const ex = res.result && res.result.exceptionDetails;

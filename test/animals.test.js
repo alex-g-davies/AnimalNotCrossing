@@ -48,3 +48,9 @@ test('the festive set is separate and maps to and from the everyday animals', ()
     if (base) assert.ok(everyday.includes(base), `${id} stands in for ${base}`);
   }
 });
+
+test('the prince is an everyday character with one portrait for both looks', () => {
+  assert.ok(animalIds(false).includes('prince') && !animalIds(true).includes('prince'));
+  assert.equal(ANIMALS.prince.plural, 'princes');
+  assert.equal(ANIMALS.prince.pixel, false);
+});

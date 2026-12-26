@@ -2,7 +2,7 @@
 // works with no signal. Change CACHE_VERSION on every deploy (see CLAUDE.md)
 // or players keep the old files.
 
-const CACHE_VERSION = 'anc-v24';
+const CACHE_VERSION = 'anc-v25';
 
 const FILES = [
   './',
@@ -85,6 +85,7 @@ const FILES = [
   './img/animals/alpaca.png',
   './img/animals/hamster.png',
   './img/animals/princess.png',
+  './img/animals/prince.png',
   './img/animals/reindeer.png',
   './img/animals/polarbear.png',
   './img/animals/xmas-penguin.png',
